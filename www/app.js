@@ -1,0 +1,99 @@
+(function () {
+  var K = 'horas-v1', MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  var $ = function (id) { return document.getElementById(id); };
+  var cop = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
+  function p2(n) { return (n < 10 ? '0' : '') + n; }
+  function hoy() { var d = new Date(); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
+  function addM(m, n) { var d = new Date(+m.slice(0, 4), +m.slice(5, 7) - 1 + n, 1); return d.getFullYear() + '-' + p2(d.getMonth() + 1); }
+  function nombreMes(m) { return MESES[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4); }
+  function money(t) { var v = parseFloat(String(t).replace(/\./g, '').replace(',', '.')); return isNaN(v) ? 0 : v; }
+  function horasNum(t) { var v = parseFloat(String(t).trim().replace(',', '.')); return isNaN(v) ? 0 : v; }
+  function fh(h) { return String(Math.round(h * 100) / 100).replace('.', ','); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function id() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function cargar() {
+    var d = null; try { d = JSON.parse(localStorage.getItem(K)); } catch (e) {}
+    d = d && d.regs ? d : { regs: [] };
+    if (!d.cats || !d.cats.length) d.cats = [{ id: 'log', nombre: 'Logística', tarifa: 0 }, { id: 'tea', nombre: 'Teatro', tarifa: 0 }];
+    return d;
+  }
+  var S = cargar(), ver = hoy().slice(0, 7), ajustes = false;
+  function guardar() { try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) {} }
+  function mes() {
+    var rs = S.regs.filter(function (r) { return r.fecha.slice(0, 7) === ver; }).sort(function (a, b) { return a.fecha < b.fecha ? 1 : -1; });
+    var tot = 0, th = 0, lineas = [];
+    S.cats.forEach(function (c) {
+      var h = 0, m = 0; rs.forEach(function (r) { if (r.cat === c.id) { h += r.horas; m += r.horas * r.tarifa; } });
+      tot += m; th += h; lineas.push({ n: c.nombre, h: h, m: m });
+    });
+    return { rs: rs, tot: tot, th: th, lineas: lineas };
+  }
+  function vista() {
+    var r = mes(), h = '<div class="nav"><button data-m="-1" aria-label="Mes anterior">‹</button><b>' + nombreMes(ver) + '</b><button data-m="1" aria-label="Mes siguiente">›</button></div>';
+    h += '<div class="hero"><img src="s/483.gif" alt="Dialga"><div><small>Total de ' + MESES[+ver.slice(5, 7) - 1] + '</small><div class="big">' + cop.format(r.tot) + '</div><small>' + fh(r.th) + ' horas · se paga a finales de ' + MESES[+addM(ver, 1).slice(5, 7) - 1] + '</small></div></div>';
+    r.lineas.forEach(function (l) { h += '<div class="fila"><b>' + esc(l.n) + '</b><span>' + fh(l.h) + ' h · ' + cop.format(l.m) + '</span></div>'; });
+    if (S.cats.some(function (c) { return !c.tarifa; })) h += '<p class="nota">Pon cuánto te pagan por hora en la tuerca de arriba para ver la plata.</p>';
+    h += '<div class="btns"><button class="sec" id="resumen">Copiar resumen del mes</button></div><h2>Registros</h2>';
+    if (!r.rs.length) h += '<p class="vacio">Sin horas en este mes. Toca + para registrar.</p>';
+    r.rs.forEach(function (x) {
+      var c = S.cats.filter(function (k) { return k.id === x.cat; })[0];
+      h += '<div class="mov"><div><p>' + esc(c ? c.nombre : '—') + ' · ' + fh(x.horas) + ' h</p><small class="suave">' + x.fecha + (x.nota ? ' · ' + esc(x.nota) : '') + '</small></div><b class="pos">' + cop.format(x.horas * x.tarifa) + '</b><button class="x" data-del="' + x.id + '" aria-label="Borrar">×</button></div>';
+    });
+    return h;
+  }
+  function vAjustes() {
+    var h = '<h2>Valor por hora</h2>';
+    S.cats.forEach(function (c) {
+      h += '<label>' + 'Nombre de la categoría<input data-cn="' + c.id + '" value="' + esc(c.nombre) + '"></label><label>Valor por hora de ' + esc(c.nombre) + ' (COP)<input data-ct="' + c.id + '" inputmode="numeric" value="' + (c.tarifa || '') + '" placeholder="0"></label>';
+    });
+    h += '<p class="nota">Si cambias el valor, las horas que ya registraste de meses anteriores conservan el que tenían.</p>';
+    h += '<h2>Copia de seguridad</h2><p class="nota">Tus datos viven solo en este celular.</p><div class="btns"><button class="sec" id="copiar">Copiar copia</button><button class="sec" id="restaurar">Restaurar copia</button></div>';
+    return h;
+  }
+  function pintar() {
+    $('titulo').textContent = ajustes ? 'Ajustes' : 'Horas';
+    $('mas').hidden = ajustes;
+    $('vista').innerHTML = ajustes ? vAjustes() : vista();
+  }
+  $('eng').onclick = function () { ajustes = !ajustes; pintar(); window.scrollTo(0, 0); };
+  $('vista').addEventListener('click', function (e) {
+    var d = e.target.dataset, i = e.target.id;
+    if (d.m) { ver = addM(ver, +d.m); pintar(); }
+    else if (d.del) { if (confirm('¿Borrar este registro?')) { S.regs = S.regs.filter(function (x) { return x.id !== d.del; }); guardar(); pintar(); } }
+    else if (i === 'resumen') {
+      var r = mes(), t = 'Horas de ' + nombreMes(ver) + '\n';
+      r.lineas.forEach(function (l) { t += l.n + ': ' + fh(l.h) + ' h = ' + cop.format(l.m) + '\n'; });
+      t += 'Total: ' + fh(r.th) + ' h = ' + cop.format(r.tot);
+      (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { alert('Resumen copiado.'); }, function () { prompt('Copia este texto:', t); });
+    }
+    else if (i === 'copiar') { var j = JSON.stringify(S); (navigator.clipboard ? navigator.clipboard.writeText(j) : Promise.reject()).then(function () { alert('Copia lista. Pégala en una nota o en un chat contigo mismo.'); }, function () { prompt('Copia este texto:', j); }); }
+    else if (i === 'restaurar') { var t2 = prompt('Pega aquí tu copia de seguridad:'); if (t2) { try { var o = JSON.parse(t2); if (!o.regs) throw 0; localStorage.setItem(K, t2); S = cargar(); pintar(); } catch (x) { alert('Ese texto no es una copia válida.'); } } }
+  });
+  $('vista').addEventListener('change', function (e) {
+    var d = e.target.dataset, c;
+    if (d.cn) { c = S.cats.filter(function (k) { return k.id === d.cn; })[0]; if (c && e.target.value.trim()) { c.nombre = e.target.value.trim(); guardar(); } }
+    else if (d.ct) {
+      c = S.cats.filter(function (k) { return k.id === d.ct; })[0]; if (!c) return;
+      c.tarifa = money(e.target.value); guardar();
+      var M = hoy().slice(0, 7);
+      if (S.regs.some(function (r) { return r.cat === c.id && r.fecha.slice(0, 7) === M; }) && confirm('¿Aplicar este valor también a las horas que ya registraste este mes en ' + c.nombre + '?')) {
+        S.regs.forEach(function (r) { if (r.cat === c.id && r.fecha.slice(0, 7) === M) r.tarifa = c.tarifa; }); guardar();
+      }
+    }
+  });
+  var hoja = $('hoja'), form = $('form');
+  $('mas').onclick = function () {
+    form.reset(); $('fecha').value = hoy();
+    $('cat').innerHTML = S.cats.map(function (c) { return '<option value="' + c.id + '">' + esc(c.nombre) + '</option>'; }).join('');
+    hoja.hidden = false;
+  };
+  $('cancelar').onclick = function () { hoja.hidden = true; };
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var h = horasNum($('horas').value); if (h <= 0 || h > 24) { alert('Escribe las horas entre 0 y 24 (por ejemplo 3,5).'); return; }
+    var c = S.cats.filter(function (k) { return k.id === $('cat').value; })[0];
+    S.regs.push({ id: id(), fecha: $('fecha').value, cat: c.id, horas: h, tarifa: c.tarifa || 0, nota: $('nota').value.trim() });
+    ver = $('fecha').value.slice(0, 7); hoja.hidden = true; guardar(); pintar();
+  });
+  guardar(); pintar();
+})();
