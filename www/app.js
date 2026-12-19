@@ -31,7 +31,7 @@
   }
   function vista() {
     var r = mes(), h = '<div class="nav"><button data-m="-1" aria-label="Mes anterior">‹</button><b>' + nombreMes(ver) + '</b><button data-m="1" aria-label="Mes siguiente">›</button></div>';
-    h += '<div class="hero"><img src="s/483.gif" alt="Dialga"><div><small>Total de ' + MESES[+ver.slice(5, 7) - 1] + '</small><div class="big">' + cop.format(r.tot) + '</div><small>' + fh(r.th) + ' horas · se paga a finales de ' + MESES[+addM(ver, 1).slice(5, 7) - 1] + '</small></div></div>';
+    h += '<div class="hero"><img src="s/' + (S.shiny ? 'shiny_' : '') + '144.gif" alt="Articuno"><div><small>Total de ' + MESES[+ver.slice(5, 7) - 1] + '</small><div class="big">' + cop.format(r.tot) + '</div><small>' + fh(r.th) + ' horas · se paga a finales de ' + MESES[+addM(ver, 1).slice(5, 7) - 1] + '</small></div></div>';
     r.lineas.forEach(function (l) { h += '<div class="fila"><b>' + esc(l.n) + '</b><span>' + fh(l.h) + ' h · ' + cop.format(l.m) + '</span></div>'; });
     if (S.cats.some(function (c) { return !c.tarifa; })) h += '<p class="nota">Pon cuánto te pagan por hora en la tuerca de arriba para ver la plata.</p>';
     h += '<h2>Registros</h2>';
@@ -40,11 +40,10 @@
       var c = S.cats.filter(function (k) { return k.id === x.cat; })[0];
       h += '<div class="mov"><div><p>' + esc(c ? c.nombre : '—') + ' · ' + fh(x.horas) + ' h</p><small class="suave">' + x.fecha + (x.nota ? ' · ' + esc(x.nota) : '') + '</small></div><b class="pos">' + cop.format(x.horas * x.tarifa) + '</b><button class="x" data-del="' + x.id + '" aria-label="Borrar">×</button></div>';
     });
-    h += '<div class="btns" style="margin-top:22px"><button class="sec" id="resumen">Copiar resumen del mes</button></div>';
     return h;
   }
   function vAjustes() {
-    var h = '<h2>Valor por hora</h2>';
+    var h = '<label class="chk"><input type="checkbox" id="shiny"' + (S.shiny ? ' checked' : '') + '> Versión shiny</label><h2>Valor por hora</h2>';
     S.cats.forEach(function (c) {
       h += '<label>' + 'Nombre de la categoría<input data-cn="' + c.id + '" value="' + esc(c.nombre) + '"></label><label>Valor por hora de ' + esc(c.nombre) + ' (COP)<input data-ct="' + c.id + '" inputmode="numeric" value="' + (c.tarifa || '') + '" placeholder="0"></label>';
     });
@@ -62,18 +61,13 @@
     var d = e.target.dataset, i = e.target.id;
     if (d.m) { ver = addM(ver, +d.m); pintar(); }
     else if (d.del) { var x = S.regs.filter(function (r) { return r.id === d.del; })[0]; if (x) { borrado = x; S.regs = S.regs.filter(function (r) { return r !== x; }); guardar(); pintar(); aviso('Registro borrado'); } }
-    else if (i === 'resumen') {
-      var r = mes(), t = 'Horas de ' + nombreMes(ver) + '\n';
-      r.lineas.forEach(function (l) { t += l.n + ': ' + fh(l.h) + ' h = ' + cop.format(l.m) + '\n'; });
-      t += 'Total: ' + fh(r.th) + ' h = ' + cop.format(r.tot);
-      (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { alert('Resumen copiado.'); }, function () { prompt('Copia este texto:', t); });
-    }
     else if (i === 'copiar') { var j = JSON.stringify(S); (navigator.clipboard ? navigator.clipboard.writeText(j) : Promise.reject()).then(function () { alert('Copia lista. Pégala en una nota o en un chat contigo mismo.'); }, function () { prompt('Copia este texto:', j); }); }
     else if (i === 'restaurar') { var t2 = prompt('Pega aquí tu copia de seguridad:'); if (t2) { try { var o = JSON.parse(t2); if (!o.regs) throw 0; localStorage.setItem(K, t2); S = cargar(); pintar(); } catch (x) { alert('Ese texto no es una copia válida.'); } } }
   });
   $('vista').addEventListener('change', function (e) {
     var d = e.target.dataset, c;
-    if (d.cn) { c = S.cats.filter(function (k) { return k.id === d.cn; })[0]; if (c && e.target.value.trim()) { c.nombre = e.target.value.trim(); guardar(); } }
+    if (e.target.id === 'shiny') { S.shiny = e.target.checked; guardar(); }
+    else if (d.cn) { c = S.cats.filter(function (k) { return k.id === d.cn; })[0]; if (c && e.target.value.trim()) { c.nombre = e.target.value.trim(); guardar(); } }
     else if (d.ct) {
       c = S.cats.filter(function (k) { return k.id === d.ct; })[0]; if (!c) return;
       c.tarifa = money(e.target.value); guardar();

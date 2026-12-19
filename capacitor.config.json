@@ -1,8 +1,8 @@
 {
   "appId": "com.andres.horasteatro",
-  "appName": "Horas Dialga",
+  "appName": "Horas Articuno",
   "webDir": "www",
-  "backgroundColor": "#0A1226",
+  "backgroundColor": "#08141F",
   "plugins": {
     "CapacitorHttp": { "enabled": true }
   }
