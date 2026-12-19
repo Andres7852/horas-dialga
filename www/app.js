@@ -14,7 +14,8 @@
   function cargar() {
     var d = null; try { d = JSON.parse(localStorage.getItem(K)); } catch (e) {}
     d = d && d.regs ? d : { regs: [] };
-    if (!d.cats || !d.cats.length) d.cats = [{ id: 'log', nombre: 'Logística', tarifa: 0 }, { id: 'tea', nombre: 'Teatro', tarifa: 0 }];
+    if (!d.cats || !d.cats.length) d.cats = [{ id: 'log', nombre: 'Logística', tarifa: 10000 }, { id: 'tea', nombre: 'Teatro', tarifa: 10000 }];
+    if (d.v !== 2) { d.cats.forEach(function (c) { if (!c.tarifa) c.tarifa = 10000; }); d.regs.forEach(function (r) { if (!r.tarifa) r.tarifa = 10000; }); d.v = 2; }
     return d;
   }
   var S = cargar(), ver = hoy().slice(0, 7), ajustes = false;
@@ -33,12 +34,13 @@
     h += '<div class="hero"><img src="s/483.gif" alt="Dialga"><div><small>Total de ' + MESES[+ver.slice(5, 7) - 1] + '</small><div class="big">' + cop.format(r.tot) + '</div><small>' + fh(r.th) + ' horas · se paga a finales de ' + MESES[+addM(ver, 1).slice(5, 7) - 1] + '</small></div></div>';
     r.lineas.forEach(function (l) { h += '<div class="fila"><b>' + esc(l.n) + '</b><span>' + fh(l.h) + ' h · ' + cop.format(l.m) + '</span></div>'; });
     if (S.cats.some(function (c) { return !c.tarifa; })) h += '<p class="nota">Pon cuánto te pagan por hora en la tuerca de arriba para ver la plata.</p>';
-    h += '<div class="btns"><button class="sec" id="resumen">Copiar resumen del mes</button></div><h2>Registros</h2>';
+    h += '<h2>Registros</h2>';
     if (!r.rs.length) h += '<p class="vacio">Sin horas en este mes. Toca + para registrar.</p>';
     r.rs.forEach(function (x) {
       var c = S.cats.filter(function (k) { return k.id === x.cat; })[0];
       h += '<div class="mov"><div><p>' + esc(c ? c.nombre : '—') + ' · ' + fh(x.horas) + ' h</p><small class="suave">' + x.fecha + (x.nota ? ' · ' + esc(x.nota) : '') + '</small></div><b class="pos">' + cop.format(x.horas * x.tarifa) + '</b><button class="x" data-del="' + x.id + '" aria-label="Borrar">×</button></div>';
     });
+    h += '<div class="btns" style="margin-top:22px"><button class="sec" id="resumen">Copiar resumen del mes</button></div>';
     return h;
   }
   function vAjustes() {
@@ -59,7 +61,7 @@
   $('vista').addEventListener('click', function (e) {
     var d = e.target.dataset, i = e.target.id;
     if (d.m) { ver = addM(ver, +d.m); pintar(); }
-    else if (d.del) { if (confirm('¿Borrar este registro?')) { S.regs = S.regs.filter(function (x) { return x.id !== d.del; }); guardar(); pintar(); } }
+    else if (d.del) { var x = S.regs.filter(function (r) { return r.id === d.del; })[0]; if (x) { borrado = x; S.regs = S.regs.filter(function (r) { return r !== x; }); guardar(); pintar(); aviso('Registro borrado'); } }
     else if (i === 'resumen') {
       var r = mes(), t = 'Horas de ' + nombreMes(ver) + '\n';
       r.lineas.forEach(function (l) { t += l.n + ': ' + fh(l.h) + ' h = ' + cop.format(l.m) + '\n'; });
@@ -81,6 +83,9 @@
       }
     }
   });
+  var borrado = null, tt = null;
+  function aviso(t) { var el = $('toast'); el.innerHTML = '<span>' + t + '</span><button id="deshacer">Deshacer</button>'; el.hidden = false; clearTimeout(tt); tt = setTimeout(function () { el.hidden = true; borrado = null; }, 7000); }
+  $('toast').addEventListener('click', function (e) { if (e.target.id === 'deshacer' && borrado) { S.regs.push(borrado); borrado = null; $('toast').hidden = true; guardar(); pintar(); } });
   var hoja = $('hoja'), form = $('form');
   $('mas').onclick = function () {
     form.reset(); $('fecha').value = hoy();

@@ -48,3 +48,5 @@ label+label{margin-top:12px}
 .nav b{text-transform:capitalize}
 .pri,.seg input:checked+span,.mas{color:#06102A}
 [hidden]{display:none!important}
+.toast{position:fixed;left:16px;right:92px;bottom:calc(30px + env(safe-area-inset-bottom));background:var(--panel);border:1px solid var(--linea);border-radius:14px;padding:6px 6px 6px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;z-index:4}
+.toast button{color:var(--mor);font-weight:700;padding:10px 12px}
