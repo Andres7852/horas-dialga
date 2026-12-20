@@ -31,7 +31,7 @@
   }
   function vista() {
     var r = mes(), h = '<div class="nav"><button data-m="-1" aria-label="Mes anterior">‹</button><b>' + nombreMes(ver) + '</b><button data-m="1" aria-label="Mes siguiente">›</button></div>';
-    h += '<div class="hero"><img src="s/' + (S.shiny ? 'shiny_' : '') + '144.gif" alt="Articuno"><div><small>Total de ' + MESES[+ver.slice(5, 7) - 1] + '</small><div class="big">' + cop.format(r.tot) + '</div><small>' + fh(r.th) + ' horas · se paga a finales de ' + MESES[+addM(ver, 1).slice(5, 7) - 1] + '</small></div></div>';
+    h += '<div class="hero"><img src="s/' + (S.shiny ? 'shiny_' : '') + '144.gif" alt="Articuno"><div><small>Total de ' + MESES[+ver.slice(5, 7) - 1] + '</small><div class="big">' + cop.format(r.tot) + '</div><small>' + fh(r.th) + ' horas</small></div></div>';
     r.lineas.forEach(function (l) { h += '<div class="fila"><b>' + esc(l.n) + '</b><span>' + fh(l.h) + ' h · ' + cop.format(l.m) + '</span></div>'; });
     if (S.cats.some(function (c) { return !c.tarifa; })) h += '<p class="nota">Pon cuánto te pagan por hora en la tuerca de arriba para ver la plata.</p>';
     h += '<h2>Registros</h2>';
