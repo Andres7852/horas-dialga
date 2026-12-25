@@ -38,7 +38,7 @@
     if (!r.rs.length) h += '<p class="vacio">Sin horas en este mes. Toca + para registrar.</p>';
     r.rs.forEach(function (x) {
       var c = S.cats.filter(function (k) { return k.id === x.cat; })[0];
-      h += '<div class="mov"><div><p>' + esc(c ? c.nombre : '—') + ' · ' + fh(x.horas) + ' h</p><small class="suave">' + x.fecha + (x.nota ? ' · ' + esc(x.nota) : '') + '</small></div><b class="pos">' + cop.format(x.horas * x.tarifa) + '</b><button class="x" data-del="' + x.id + '" aria-label="Borrar">×</button></div>';
+      h += '<div class="mov" data-edit="' + x.id + '"><div><p>' + esc(c ? c.nombre : '—') + ' · ' + fh(x.horas) + ' h</p><small class="suave">' + x.fecha + (x.nota ? ' · ' + esc(x.nota) : '') + '</small></div><b class="pos">' + cop.format(x.horas * x.tarifa) + '</b><button class="x" data-del="' + x.id + '" aria-label="Borrar">×</button></div>';
     });
     return h;
   }
@@ -58,9 +58,13 @@
   }
   $('eng').onclick = function () { ajustes = !ajustes; pintar(); window.scrollTo(0, 0); };
   $('vista').addEventListener('click', function (e) {
-    var d = e.target.dataset, i = e.target.id;
+    var d = e.target.dataset, i = e.target.id, ed = e.target.closest && e.target.closest('[data-edit]');
     if (d.m) { ver = addM(ver, +d.m); pintar(); }
     else if (d.del) { var x = S.regs.filter(function (r) { return r.id === d.del; })[0]; if (x) { borrado = x; S.regs = S.regs.filter(function (r) { return r !== x; }); guardar(); pintar(); aviso('Registro borrado'); } }
+    else if (ed) {
+      var rx = S.regs.filter(function (r) { return r.id === ed.dataset.edit; })[0];
+      if (rx) abrirForm(rx);
+    }
     else if (i === 'copiar') { var j = JSON.stringify(S); (navigator.clipboard ? navigator.clipboard.writeText(j) : Promise.reject()).then(function () { alert('Copia lista. Pégala en una nota o en un chat contigo mismo.'); }, function () { prompt('Copia este texto:', j); }); }
     else if (i === 'restaurar') { var t2 = prompt('Pega aquí tu copia de seguridad:'); if (t2) { try { var o = JSON.parse(t2); if (!o.regs) throw 0; localStorage.setItem(K, t2); S = cargar(); pintar(); } catch (x) { alert('Ese texto no es una copia válida.'); } } }
   });
@@ -80,18 +84,38 @@
   var borrado = null, tt = null;
   function aviso(t) { var el = $('toast'); el.innerHTML = '<span>' + t + '</span><button id="deshacer">Deshacer</button>'; el.hidden = false; clearTimeout(tt); tt = setTimeout(function () { el.hidden = true; borrado = null; }, 7000); }
   $('toast').addEventListener('click', function (e) { if (e.target.id === 'deshacer' && borrado) { S.regs.push(borrado); borrado = null; $('toast').hidden = true; guardar(); pintar(); } });
-  var hoja = $('hoja'), form = $('form');
-  $('mas').onclick = function () {
-    form.reset(); $('fecha').value = hoy();
+  var hoja = $('hoja'), form = $('form'), editId = null;
+  function abrirForm(rx) {
+    form.reset();
     $('cat').innerHTML = S.cats.map(function (c) { return '<option value="' + c.id + '">' + esc(c.nombre) + '</option>'; }).join('');
+    if (rx) {
+      editId = rx.id;
+      $('cat').value = rx.cat;
+      $('horas').value = fh(rx.horas);
+      $('fecha').value = rx.fecha;
+      $('nota').value = rx.nota || '';
+    } else {
+      editId = null;
+      $('fecha').value = hoy();
+    }
     hoja.hidden = false;
-  };
-  $('cancelar').onclick = function () { hoja.hidden = true; };
+  }
+  $('mas').onclick = function () { abrirForm(null); };
+  $('cancelar').onclick = function () { editId = null; hoja.hidden = true; };
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var h = horasNum($('horas').value); if (h <= 0 || h > 24) { alert('Escribe las horas entre 0 y 24 (por ejemplo 3,5).'); return; }
     var c = S.cats.filter(function (k) { return k.id === $('cat').value; })[0];
-    S.regs.push({ id: id(), fecha: $('fecha').value, cat: c.id, horas: h, tarifa: c.tarifa || 0, nota: $('nota').value.trim() });
+    if (editId) {
+      var rx = S.regs.filter(function (r) { return r.id === editId; })[0];
+      if (rx) {
+        if (rx.cat !== c.id) rx.tarifa = c.tarifa || 0;
+        rx.fecha = $('fecha').value; rx.cat = c.id; rx.horas = h; rx.nota = $('nota').value.trim();
+      }
+      editId = null;
+    } else {
+      S.regs.push({ id: id(), fecha: $('fecha').value, cat: c.id, horas: h, tarifa: c.tarifa || 0, nota: $('nota').value.trim() });
+    }
     ver = $('fecha').value.slice(0, 7); hoja.hidden = true; guardar(); pintar();
   });
   guardar(); pintar();
