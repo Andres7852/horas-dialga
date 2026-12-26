@@ -9,7 +9,7 @@
   function money(t) { var v = parseFloat(String(t).replace(/\./g, '').replace(',', '.')); return isNaN(v) ? 0 : v; }
   function horasNum(t) { var v = parseFloat(String(t).trim().replace(',', '.')); return isNaN(v) ? 0 : v; }
   function fh(h) { return String(Math.round(h * 100) / 100).replace('.', ','); }
-  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function id() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function cargar() {
     var d = null; try { d = JSON.parse(localStorage.getItem(K)); } catch (e) {}
@@ -48,7 +48,7 @@
       h += '<label>' + 'Nombre de la categoría<input data-cn="' + c.id + '" value="' + esc(c.nombre) + '"></label><label>Valor por hora de ' + esc(c.nombre) + ' (COP)<input data-ct="' + c.id + '" inputmode="numeric" value="' + (c.tarifa || '') + '" placeholder="0"></label>';
     });
     h += '<p class="nota">Si cambias el valor, las horas que ya registraste de meses anteriores conservan el que tenían.</p>';
-    h += '<h2>Copia de seguridad</h2><p class="nota">Tus datos viven solo en este celular.</p><div class="btns"><button class="sec" id="copiar">Copiar copia</button><button class="sec" id="restaurar">Restaurar copia</button></div>';
+    h += '<h2>Copia de seguridad</h2><p class="nota">Tus datos viven solo en este celular. Puedes exportarlos como archivo .json o copiar el texto.</p><div class="btns"><button class="sec" id="descargar">Descargar .json</button><button class="sec" id="importar">Importar .json</button><button class="sec" id="copiar">Copiar texto</button><button class="sec" id="restaurar">Pegar texto</button></div>';
     return h;
   }
   function pintar() {
@@ -65,8 +65,27 @@
       var rx = S.regs.filter(function (r) { return r.id === ed.dataset.edit; })[0];
       if (rx) abrirForm(rx);
     }
-    else if (i === 'copiar') { var j = JSON.stringify(S); (navigator.clipboard ? navigator.clipboard.writeText(j) : Promise.reject()).then(function () { alert('Copia lista. Pégala en una nota o en un chat contigo mismo.'); }, function () { prompt('Copia este texto:', j); }); }
-    else if (i === 'restaurar') { var t2 = prompt('Pega aquí tu copia de seguridad:'); if (t2) { try { var o = JSON.parse(t2); if (!o.regs) throw 0; localStorage.setItem(K, t2); S = cargar(); pintar(); } catch (x) { alert('Ese texto no es una copia válida.'); } } }
+    else if (i === 'descargar') {
+      var blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'horas-articuno-' + hoy() + '.json'; a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+      aviso('Archivo descargado', false);
+    }
+    else if (i === 'importar') { $('file-in').value = ''; $('file-in').click(); }
+    else if (i === 'copiar') { var j = JSON.stringify(S); (navigator.clipboard ? navigator.clipboard.writeText(j) : Promise.reject()).then(function () { aviso('Copia lista en el portapapeles', false); }, function () { prompt('Copia este texto:', j); }); }
+    else if (i === 'restaurar') { var t2 = prompt('Pega aquí tu copia de seguridad:'); if (t2) importarTexto(t2); }
+  });
+  function importarTexto(t) {
+    try {
+      var o = JSON.parse(t);
+      if (!o.regs) throw 0;
+      localStorage.setItem(K, t); S = cargar(); pintar();
+      aviso('Copia restaurada', false);
+    } catch (x) { aviso('Ese archivo o texto no es una copia válida.', false); }
+  }
+  $('file-in').addEventListener('change', function (e) {
+    var f = e.target.files && e.target.files[0]; if (!f) return;
+    var rd = new FileReader(); rd.onload = function () { importarTexto(rd.result); }; rd.readAsText(f);
   });
   $('vista').addEventListener('change', function (e) {
     var d = e.target.dataset, c;
@@ -82,7 +101,12 @@
     }
   });
   var borrado = null, tt = null;
-  function aviso(t) { var el = $('toast'); el.innerHTML = '<span>' + t + '</span><button id="deshacer">Deshacer</button>'; el.hidden = false; clearTimeout(tt); tt = setTimeout(function () { el.hidden = true; borrado = null; }, 7000); }
+  function aviso(t, undo) {
+    var el = $('toast');
+    if (undo === false) borrado = null;
+    el.innerHTML = '<span>' + esc(t) + '</span>' + (undo === false ? '' : '<button id="deshacer">Deshacer</button>');
+    el.hidden = false; clearTimeout(tt); tt = setTimeout(function () { el.hidden = true; borrado = null; }, undo === false ? 3500 : 7000);
+  }
   $('toast').addEventListener('click', function (e) { if (e.target.id === 'deshacer' && borrado) { S.regs.push(borrado); borrado = null; $('toast').hidden = true; guardar(); pintar(); } });
   var hoja = $('hoja'), form = $('form'), editId = null;
   function abrirForm(rx) {

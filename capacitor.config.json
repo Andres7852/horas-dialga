@@ -2,7 +2,7 @@
   "appId": "com.andres.horasteatro",
   "appName": "Horas Articuno",
   "webDir": "www",
-  "backgroundColor": "#08141F",
+  "backgroundColor": "#050E17",
   "plugins": {
     "CapacitorHttp": { "enabled": true }
   }
